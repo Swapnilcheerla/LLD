@@ -1,5 +1,6 @@
 from enum import Enum
 from datetime import datetime,timedelta
+import threading
 
 SIZE_RANK = {
     "small": 1,
@@ -19,6 +20,7 @@ class ParkingSpot:
         self.vehicle=None
         self.size = size
         self.reservation_expires_at=None
+        self.lock = threading.Lock()
 
     def can_fit(self,vehicle):
         if self.status ==SpotStatus.available and  SIZE_RANK[self.size]>=SIZE_RANK[vehicle.required_size]:
@@ -26,13 +28,14 @@ class ParkingSpot:
         else:
             return False
     def reserve_spot(self,vehicle,reservation_id):
-        if not self.can_fit(vehicle):
-            return False
-        self.status=SpotStatus.RESERVED
-        self.reservation_id=reservation_id
-        self.vehicle=vehicle
-        self.reservation_expires_at=datetime.now()+timedelta(minutes=5)
-        return True
+        with self.lock:
+            if not self.can_fit(vehicle):
+                return False
+            self.status=SpotStatus.RESERVED
+            self.reservation_id=reservation_id
+            self.vehicle=vehicle
+            self.reservation_expires_at=datetime.now()+timedelta(minutes=5)
+            return True
     def expire_reservation(self):
         if  self.status==SpotStatus.RESERVED and self.reservation_expires_at is not None and datetime.now()>=self.reservation_expires_at:
             self.status=SpotStatus.AVAILABLE
